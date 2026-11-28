@@ -1,0 +1,27 @@
+# chestsort-plus 消息（简体中文）
+# 修改后执行 /chestsort reload 生效；没写到的条目会使用内置文字。
+
+settings:
+  enabled: "箱子整理"
+  keybind: "整理按键"
+  auto-chest: "打开箱子时自动整理"
+  auto-inventory: "关闭背包时自动整理"
+  quick-transfer: "快速转移物品"
+
+keybind:
+  disabled: "不使用"
+  shift-left: "Shift + 左键"
+  shift-right: "Shift + 右键"
+  double-click: "双击"
+
+command:
+  reloaded: "已重新加载配置"
+
+update:
+  checking: "正在检查版本，请稍候……"
+  version: "chestsort-plus 版本："
+  up-to-date: "当前已是最新版本"
+  latest-version: "最新版本："
+  download: "下载："
+  newer: "当前使用的版本比最新发布版还新"
+  failed: "无法获取最新版本"

@@ -1,0 +1,27 @@
+# chestsort-plus 訊息（繁體中文）
+# 修改後執行 /chestsort reload 生效；沒寫到的項目會用內建的文字。
+
+settings:
+  enabled: "箱子整理"
+  keybind: "整理按鍵"
+  auto-chest: "開箱自動整理"
+  auto-inventory: "關閉背包時自動整理"
+  quick-transfer: "快速轉移物品"
+
+keybind:
+  disabled: "不使用"
+  shift-left: "Shift + 左鍵"
+  shift-right: "Shift + 右鍵"
+  double-click: "連點兩下"
+
+command:
+  reloaded: "已重新載入設定"
+
+update:
+  checking: "正在檢查版本，請稍候……"
+  version: "chestsort-plus 版本："
+  up-to-date: "目前已是最新版本"
+  latest-version: "最新版本："
+  download: "下載："
+  newer: "目前使用的版本比最新發布版還新"
+  failed: "無法取得最新版本"

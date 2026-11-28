@@ -1,5 +1,6 @@
 package com.uravgcode.chestsortplus.settings;
 
+import com.uravgcode.chestsortplus.i18n.Messages;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -26,20 +27,30 @@ public final class SettingsDialog {
     private static final String OFF_ID = "off";
 
     private final PersistentDataContainer dataContainer;
+    private final Player player;
 
     public SettingsDialog(Player player) {
         this.dataContainer = player.getPersistentDataContainer();
+        this.player = player;
+    }
+
+    private Component text(String key) {
+        return Component.text(Messages.get(player, key));
+    }
+
+    private Component text(String key, NamedTextColor color) {
+        return Component.text(Messages.get(player, key), color);
     }
 
     public Dialog create() {
         return Dialog.create(builder -> builder.empty()
             .base(DialogBase.builder(Component.text("Chestsort ").append(Component.translatable("options.title")))
                 .inputs(List.of(
-                    booleanInput(SettingsKeys.ENABLED, "Chestsort"),
+                    booleanInput(SettingsKeys.ENABLED, "settings.enabled"),
                     keybindDialogInput(),
-                    booleanInput(SettingsKeys.AUTO_CHEST, "Auto Sort Chests"),
-                    booleanInput(SettingsKeys.AUTO_INVENTORY, "Auto Sort Inventory"),
-                    booleanInput(SettingsKeys.QUICK_TRANSFER, "Quick Item Transfer")
+                    booleanInput(SettingsKeys.AUTO_CHEST, "settings.auto-chest"),
+                    booleanInput(SettingsKeys.AUTO_INVENTORY, "settings.auto-inventory"),
+                    booleanInput(SettingsKeys.QUICK_TRANSFER, "settings.quick-transfer")
                 ))
                 .build()
             )
@@ -52,7 +63,7 @@ public final class SettingsDialog {
         );
     }
 
-    private DialogInput booleanInput(NamespacedKey key, String label) {
+    private DialogInput booleanInput(NamespacedKey key, String labelKey) {
         final boolean initial = dataContainer.getOrDefault(key, PersistentDataType.BOOLEAN, false);
         return DialogInput.singleOption(
             key.value(),
@@ -69,7 +80,7 @@ public final class SettingsDialog {
                     !initial
                 )
             ),
-            Component.text(label),
+            text(labelKey),
             true
         );
     }
@@ -82,26 +93,26 @@ public final class SettingsDialog {
             List.of(
                 SingleOptionDialogInput.OptionEntry.create(
                     Keybind.DISABLED.name(),
-                    Component.text("Disabled", NamedTextColor.RED),
+                    text("keybind.disabled", NamedTextColor.RED),
                     keybind == Keybind.DISABLED
                 ),
                 SingleOptionDialogInput.OptionEntry.create(
                     Keybind.SHIFT_LEFT.name(),
-                    Component.text("Shift + Left Click", NamedTextColor.GREEN),
+                    text("keybind.shift-left", NamedTextColor.GREEN),
                     keybind == Keybind.SHIFT_LEFT
                 ),
                 SingleOptionDialogInput.OptionEntry.create(
                     Keybind.SHIFT_RIGHT.name(),
-                    Component.text("Shift + Right Click", NamedTextColor.GREEN),
+                    text("keybind.shift-right", NamedTextColor.GREEN),
                     keybind == Keybind.SHIFT_RIGHT
                 ),
                 SingleOptionDialogInput.OptionEntry.create(
                     Keybind.DOUBLE_CLICK.name(),
-                    Component.text("Double Click", NamedTextColor.GREEN),
+                    text("keybind.double-click", NamedTextColor.GREEN),
                     keybind == Keybind.DOUBLE_CLICK
                 )
             ),
-            Component.text("Sorting Keybind"),
+            text("settings.keybind"),
             true
         );
     }

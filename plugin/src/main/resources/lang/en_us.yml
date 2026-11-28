@@ -1,0 +1,28 @@
+# chestsort-plus messages (English)
+# Edit this file and run /chestsort reload to change the text.
+# Missing keys fall back to the bundled text.
+
+settings:
+  enabled: "Chestsort"
+  keybind: "Sorting Keybind"
+  auto-chest: "Auto Sort Chests"
+  auto-inventory: "Auto Sort Inventory"
+  quick-transfer: "Quick Item Transfer"
+
+keybind:
+  disabled: "Disabled"
+  shift-left: "Shift + Left Click"
+  shift-right: "Shift + Right Click"
+  double-click: "Double Click"
+
+command:
+  reloaded: "successfully reloaded config"
+
+update:
+  checking: "Checking version, please wait..."
+  version: "chestsort-plus version: "
+  up-to-date: "You are running the latest version"
+  latest-version: "Latest version: "
+  download: "Download: "
+  newer: "You are running a newer version than the latest release"
+  failed: "Failed to fetch latest version"

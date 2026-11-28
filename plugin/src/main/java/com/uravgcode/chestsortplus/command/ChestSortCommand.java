@@ -4,6 +4,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.uravgcode.chestsortplus.ChestSortPlus;
+import com.uravgcode.chestsortplus.i18n.Messages;
 import com.uravgcode.chestsortplus.settings.SettingsDialog;
 import com.uravgcode.chestsortplus.update.UpdateChecker;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -45,7 +46,7 @@ public final class ChestSortCommand {
     private int reload(CommandContext<CommandSourceStack> context) {
         ChestSortPlus.instance().reload();
         final var sender = context.getSource().getSender();
-        sender.sendMessage(Component.text("successfully reloaded config", NamedTextColor.GREEN));
+        sender.sendMessage(Component.text(Messages.get(sender, "command.reloaded"), NamedTextColor.GREEN));
         return Command.SINGLE_SUCCESS;
     }
 }

@@ -1,5 +1,15 @@
 # Chestsort+
 
+> **Lunluns-World fork** of [UrAvgCode/chestsort-plus](https://github.com/UrAvgCode/chestsort-plus) (LGPL-3.0).
+> Changes in this fork:
+> - Auto sort, the sorting keybind and quick transfer only act on real containers: chests, double chests, barrels,
+>   shulker boxes, hoppers, dispensers, droppers, the player's own ender chest, storage/hopper minecarts, chest boats
+>   and chested donkeys/mules/llamas. Plugin menus (GUIs) that use chest inventories with a custom holder are no longer
+>   sorted, so their buttons stay where the menu put them, and quick transfer cannot move items into or out of them.
+> - Player-facing text is translated per client language. English, Traditional Chinese (`zh_tw`) and Simplified
+>   Chinese (`zh_cn`) are bundled; the files are copied to `plugins/chestsort-plus/lang/` and can be edited, then
+>   applied with `/chestsort reload`. Languages without a file fall back to English.
+
 Chestsort+ is a modern, lightweight PaperMC plugin that lets players sort their inventory, chests and other containers.
 Players can sort manually with a configurable keybind and enable automatic sorting on a per-player basis.
 With the quick transfer feature, players can move matching items or all possible items between their inventory and open

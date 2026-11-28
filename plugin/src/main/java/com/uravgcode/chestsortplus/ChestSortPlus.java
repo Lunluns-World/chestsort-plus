@@ -3,6 +3,7 @@ package com.uravgcode.chestsortplus;
 import com.uravgcode.chestsortplus.comparator.ItemComparator;
 import com.uravgcode.chestsortplus.comparator.MaterialComparator;
 import com.uravgcode.chestsortplus.config.CategoryManager;
+import com.uravgcode.chestsortplus.i18n.Messages;
 import com.uravgcode.chestsortplus.inventory.InventorySorter;
 import com.uravgcode.chestsortplus.listener.DoubleClickListener;
 import com.uravgcode.chestsortplus.listener.InventoryListener;
@@ -60,6 +61,7 @@ public class ChestSortPlus extends JavaPlugin {
         saveDefaultConfig();
         reloadConfig();
         configUpdater.updateConfig();
+        Messages.load(this);
 
         final var categories = categoryManager.loadCategories();
         final var materialComparator = new MaterialComparator(categories);

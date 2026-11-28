@@ -2,6 +2,7 @@ package com.uravgcode.chestsortplus.update;
 
 import com.google.gson.JsonParser;
 import com.uravgcode.chestsortplus.PluginInfo;
+import com.uravgcode.chestsortplus.i18n.Messages;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -56,20 +57,20 @@ public final class UpdateChecker {
     }
 
     public static void sendVersionInfo(Audience audience) {
-        audience.sendMessage(Component.text("Checking version, please wait...").decorate(TextDecoration.ITALIC));
+        audience.sendMessage(Component.text(Messages.get(audience, "update.checking")).decorate(TextDecoration.ITALIC));
 
         fetchLatestVersion().thenAccept(latestVersion -> {
-                audience.sendMessage(Component.text("chestsort-plus version: ")
+                audience.sendMessage(Component.text(Messages.get(audience, "update.version"))
                     .append(Component.text(PluginInfo.VERSION, NamedTextColor.GREEN)));
 
                 final var version = new ComparableVersion(PluginInfo.VERSION);
                 final var comparison = latestVersion.compareTo(version);
                 if (comparison == 0) {
-                    audience.sendMessage(Component.text("You are running the latest version", NamedTextColor.GREEN));
+                    audience.sendMessage(Component.text(Messages.get(audience, "update.up-to-date"), NamedTextColor.GREEN));
                 } else if (comparison > 0) {
-                    audience.sendMessage(Component.text("Latest version: ")
+                    audience.sendMessage(Component.text(Messages.get(audience, "update.latest-version"))
                         .append(Component.text(latestVersion.toString(), NamedTextColor.GREEN)));
-                    audience.sendMessage(Component.text("Download: ")
+                    audience.sendMessage(Component.text(Messages.get(audience, "update.download"))
                         .append(Component.text("Github", TextColor.color(0x59636e))
                             .clickEvent(ClickEvent.openUrl("https://github.com/UrAvgCode/chestsort-plus/releases")))
                         .append(Component.text(" Modrinth", TextColor.color(0x1bd96a))
@@ -77,15 +78,15 @@ public final class UpdateChecker {
                         .append(Component.text(" Hangar", TextColor.color(0x2f4476))
                             .clickEvent(ClickEvent.openUrl("https://hangar.papermc.io/UrAvgCode/chestsort"))));
                 } else {
-                    audience.sendMessage(Component.text("Latest version: ")
+                    audience.sendMessage(Component.text(Messages.get(audience, "update.latest-version"))
                         .append(Component.text(latestVersion.toString(), NamedTextColor.GREEN)));
-                    audience.sendMessage(Component.text("You are running a newer version than the latest release", NamedTextColor.RED));
+                    audience.sendMessage(Component.text(Messages.get(audience, "update.newer"), NamedTextColor.RED));
                 }
             })
             .exceptionally(_ -> {
-                audience.sendMessage(Component.text("chestsort-plus version: ")
+                audience.sendMessage(Component.text(Messages.get(audience, "update.version"))
                     .append(Component.text(PluginInfo.VERSION, NamedTextColor.GREEN)));
-                audience.sendMessage(Component.text("Failed to fetch latest version", NamedTextColor.RED));
+                audience.sendMessage(Component.text(Messages.get(audience, "update.failed"), NamedTextColor.RED));
                 return null;
             });
     }

@@ -1,12 +1,9 @@
 package com.uravgcode.chestsortplus.listener;
 
 import com.uravgcode.chestsortplus.inventory.InventorySorter;
+import com.uravgcode.chestsortplus.inventory.SortableContainer;
 import com.uravgcode.chestsortplus.settings.Keybind;
 import com.uravgcode.chestsortplus.settings.SettingsKeys;
-import org.bukkit.entity.AbstractHorse;
-import org.bukkit.entity.AbstractNautilus;
-import org.bukkit.entity.ChestedHorse;
-import org.bukkit.entity.Llama;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -63,17 +60,11 @@ public final class InventoryListener implements Listener {
                     }
                 }
             }
-            case ENDER_CHEST, SHULKER_BOX, BARREL, DROPPER, DISPENSER, HOPPER -> {
-                inventorySorter.sortInventory(inventory);
-                event.setCancelled(true);
-            }
-            case CHEST -> {
-                switch (holder) {
-                    case Llama llama when llama.isCarryingChest() -> inventorySorter.sortInventory(inventory, 2, llama.getStrength() * 3 + 1);
-                    case ChestedHorse horse when horse.isCarryingChest() -> inventorySorter.sortInventory(inventory, 2, 16);
-                    case AbstractHorse _, AbstractNautilus _ -> {}
-                    default -> inventorySorter.sortInventory(inventory);
-                }
+            default -> {
+                final var storage = SortableContainer.storageOf(inventory);
+                if (storage == null) return;
+
+                inventorySorter.sortInventory(storage);
                 event.setCancelled(true);
             }
         }
@@ -85,24 +76,15 @@ public final class InventoryListener implements Listener {
         if (!player.hasPermission("chestsort.use")) return;
 
         final var inventory = event.getInventory();
-        final var holder = inventory.getHolder();
-        if (holder == null) return;
 
         final var dataContainer = player.getPersistentDataContainer();
         if (!dataContainer.getOrDefault(SettingsKeys.ENABLED, PersistentDataType.BOOLEAN, false)) return;
         if (!dataContainer.getOrDefault(SettingsKeys.AUTO_CHEST, PersistentDataType.BOOLEAN, false)) return;
 
-        switch (inventory.getType()) {
-            case ENDER_CHEST, SHULKER_BOX, BARREL, DROPPER, DISPENSER, HOPPER -> inventorySorter.sortInventory(inventory);
-            case CHEST -> {
-                switch (holder) {
-                    case Llama llama when llama.isCarryingChest() -> inventorySorter.sortInventory(inventory, 2, llama.getStrength() * 3 + 1);
-                    case ChestedHorse horse when horse.isCarryingChest() -> inventorySorter.sortInventory(inventory, 2, 16);
-                    case AbstractHorse _, AbstractNautilus _ -> {}
-                    default -> inventorySorter.sortInventory(inventory);
-                }
-            }
-        }
+        final var storage = SortableContainer.storageOf(inventory);
+        if (storage == null) return;
+
+        inventorySorter.sortInventory(storage);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
