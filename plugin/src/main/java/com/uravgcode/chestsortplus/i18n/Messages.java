@@ -5,6 +5,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.NullMarked;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.File;
 import java.io.IOException;
@@ -12,11 +16,14 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Translations for player-facing text, picked per player from the client language.
@@ -72,22 +79,34 @@ public final class Messages {
             failed.add("lang/");
             previous.forEach((language, old) -> loaded.computeIfAbsent(language, _ -> new HashMap<>()).putAll(old));
         } else {
+            final var knownTexts = Set.copyOf(loaded.getOrDefault(FALLBACK, Map.of()).keySet());
+            final var filesByLanguage = new TreeMap<String, List<File>>();
             for (final var file : files) {
                 final var name = file.getName();
                 final var language = name.substring(0, name.length() - 4).toLowerCase(Locale.ROOT);
+                filesByLanguage.computeIfAbsent(language, _ -> new ArrayList<>()).add(file);
+            }
+
+            filesByLanguage.forEach((language, languageFiles) -> {
                 final var messages = loaded.computeIfAbsent(language, _ -> new HashMap<>());
                 try {
+                    if (languageFiles.size() > 1) {
+                        throw new InvalidConfigurationException("more than one file for the same language");
+                    }
+                    final var file = languageFiles.getFirst();
+                    validate(file, knownTexts);
                     final var yaml = new YamlConfiguration();
                     yaml.load(file);
-                    validate(yaml);
                     readInto(yaml, messages);
                 } catch (IOException | InvalidConfigurationException exception) {
-                    plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}", name, exception.getMessage());
-                    failed.add(name);
+                    final var names = languageFiles.stream().map(File::getName).sorted().toList();
+                    plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}",
+                        String.join(", lang/", names), exception.getMessage());
+                    failed.addAll(names);
                     final var old = previous.get(language);
                     if (old != null) messages.putAll(old);
                 }
-            }
+            });
         }
 
         languages = Map.copyOf(loaded);
@@ -95,12 +114,30 @@ public final class Messages {
     }
 
     /**
-     * Every value must be text or a section of texts; anything else is most likely an editing mistake.
+     * Checks the raw file, before Bukkit drops empty values: every value must be text, or a group of texts.
+     * Leaving a line out is fine (the bundled text is used), but an empty value is most likely an editing mistake.
      */
-    private static void validate(YamlConfiguration yaml) throws InvalidConfigurationException {
-        for (final var key : yaml.getKeys(true)) {
-            if (!yaml.isString(key) && !yaml.isConfigurationSection(key)) {
-                throw new InvalidConfigurationException("'" + key + "' is not text (put it in quotes)");
+    private static void validate(File file, Set<String> knownTexts) throws IOException, InvalidConfigurationException {
+        final Object root;
+        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            root = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
+        } catch (YAMLException exception) {
+            throw new InvalidConfigurationException(exception.getMessage(), exception);
+        }
+        if (root == null) return;
+        if (!(root instanceof Map<?, ?> map)) throw new InvalidConfigurationException("the file must contain keys and texts");
+        validateSection(map, "", knownTexts);
+    }
+
+    private static void validateSection(Map<?, ?> section, String prefix, Set<String> knownTexts) throws InvalidConfigurationException {
+        for (final var entry : section.entrySet()) {
+            final var key = prefix + entry.getKey();
+            switch (entry.getValue()) {
+                case String _ -> {
+                }
+                case Map<?, ?> child when !knownTexts.contains(key) -> validateSection(child, key + ".", knownTexts);
+                case null -> throw new InvalidConfigurationException("'" + key + "' is empty (remove the line to use the default text)");
+                default -> throw new InvalidConfigurationException("'" + key + "' is not text (put it in quotes)");
             }
         }
     }
