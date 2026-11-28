@@ -109,15 +109,28 @@ public final class Messages {
      * Every value must be non-blank text or a group of texts; leaving a line out is fine (the bundled text is used).
      */
     private static Map<String, String> readEdited(File file, Set<String> knownTexts) throws IOException, InvalidConfigurationException {
+        var content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        // some Windows editors start UTF-8 files with a byte order mark
+        if (content.startsWith("\uFEFF")) content = content.substring(1);
+        final var options = new LoaderOptions();
+        // a second block with the same name would otherwise silently replace the first one
+        options.setAllowDuplicateKeys(false);
+
         final Object root;
-        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-            root = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
+        try {
+            root = new Yaml(new SafeConstructor(options)).load(content);
         } catch (YAMLException exception) {
             throw new InvalidConfigurationException(exception.getMessage(), exception);
         }
 
         final var texts = new HashMap<String, String>();
-        if (root == null) return texts;
+        if (root == null) {
+            // an empty or comment-only file is fine; anything else that reads as nothing (e.g. "null") is a mistake
+            final var empty = content.lines().map(String::strip)
+                .allMatch(line -> line.isEmpty() || line.startsWith("#") || line.equals("---") || line.equals("..."));
+            if (!empty) throw new InvalidConfigurationException("the file must contain keys and texts");
+            return texts;
+        }
         if (!(root instanceof Map<?, ?> map)) throw new InvalidConfigurationException("the file must contain keys and texts");
         readSection(map, "", knownTexts, texts);
         return texts;
