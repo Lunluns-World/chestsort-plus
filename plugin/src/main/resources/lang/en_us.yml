@@ -27,4 +27,4 @@ update:
   download: "Download: "
   newer: "You are running a newer version than the latest release"
   failed: "Failed to fetch latest version"
-  no-release: "No release has been published yet"
+  no-release: "No stable release has been published yet"

@@ -26,4 +26,4 @@ update:
   download: "下载："
   newer: "当前使用的版本比最新发布版还新"
   failed: "无法获取最新版本"
-  no-release: "还没有发布任何版本"
+  no-release: "还没有发布正式版本"
