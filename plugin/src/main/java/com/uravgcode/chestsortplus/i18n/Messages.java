@@ -66,7 +66,12 @@ public final class Messages {
         }
 
         final var files = directory.listFiles((_, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
-        if (files != null) {
+        if (files == null) {
+            // the folder exists (resources were just saved into it) but cannot be listed: keep what is active now
+            plugin.getComponentLogger().warn("could not list {}, keeping the previous text", directory);
+            failed.add("lang/");
+            previous.forEach((language, old) -> loaded.computeIfAbsent(language, _ -> new HashMap<>()).putAll(old));
+        } else {
             for (final var file : files) {
                 final var name = file.getName();
                 final var language = name.substring(0, name.length() - 4).toLowerCase(Locale.ROOT);
@@ -74,6 +79,7 @@ public final class Messages {
                 try {
                     final var yaml = new YamlConfiguration();
                     yaml.load(file);
+                    validate(yaml);
                     readInto(yaml, messages);
                 } catch (IOException | InvalidConfigurationException exception) {
                     plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}", name, exception.getMessage());
@@ -86,6 +92,17 @@ public final class Messages {
 
         languages = Map.copyOf(loaded);
         return List.copyOf(failed);
+    }
+
+    /**
+     * Every value must be text or a section of texts; anything else is most likely an editing mistake.
+     */
+    private static void validate(YamlConfiguration yaml) throws InvalidConfigurationException {
+        for (final var key : yaml.getKeys(true)) {
+            if (!yaml.isString(key) && !yaml.isConfigurationSection(key)) {
+                throw new InvalidConfigurationException("'" + key + "' is not text (put it in quotes)");
+            }
+        }
     }
 
     private static void readInto(YamlConfiguration yaml, Map<String, String> target) {

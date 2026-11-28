@@ -2,6 +2,8 @@ package com.uravgcode.chestsortplus.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.uravgcode.chestsortplus.ChestSortPlus;
 import com.uravgcode.chestsortplus.i18n.Messages;
@@ -9,6 +11,7 @@ import com.uravgcode.chestsortplus.settings.SettingsDialog;
 import com.uravgcode.chestsortplus.update.UpdateChecker;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.MessageComponentSerializer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -43,13 +46,15 @@ public final class ChestSortCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private int reload(CommandContext<CommandSourceStack> context) {
+    private int reload(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         final var failed = ChestSortPlus.instance().reload();
         final var sender = context.getSource().getSender();
         if (failed.isEmpty()) {
             sender.sendMessage(Component.text(Messages.get(sender, "command.reloaded"), NamedTextColor.GREEN));
         } else {
-            sender.sendMessage(Component.text(Messages.get(sender, "command.reload-lang-failed") + String.join(", ", failed), NamedTextColor.RED));
+            // a failed command, so that e.g. /execute store success sees the failure
+            final var message = Component.text(Messages.get(sender, "command.reload-lang-failed") + String.join(", ", failed), NamedTextColor.RED);
+            throw new SimpleCommandExceptionType(MessageComponentSerializer.message().serialize(message)).create();
         }
         return Command.SINGLE_SUCCESS;
     }
