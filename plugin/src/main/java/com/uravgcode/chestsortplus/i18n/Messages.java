@@ -23,14 +23,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Translations for player-facing text, picked per player from the client language.
  * <p>
  * The bundled files are copied to {@code plugins/chestsort-plus/lang/} on first start; editing those files and running
  * {@code /chestsort reload} changes the text. Keys missing from an edited file fall back to the bundled text,
- * and languages without a file fall back to English.
+ * and languages without a file fall back to English. File names must be lower case, e.g. {@code zh_tw.yml}.
  */
 @NullMarked
 public final class Messages {
@@ -80,33 +79,25 @@ public final class Messages {
             previous.forEach((language, old) -> loaded.computeIfAbsent(language, _ -> new HashMap<>()).putAll(old));
         } else {
             final var knownTexts = Set.copyOf(loaded.getOrDefault(FALLBACK, Map.of()).keySet());
-            final var filesByLanguage = new TreeMap<String, List<File>>();
             for (final var file : files) {
                 final var name = file.getName();
-                final var language = name.substring(0, name.length() - 4).toLowerCase(Locale.ROOT);
-                filesByLanguage.computeIfAbsent(language, _ -> new ArrayList<>()).add(file);
-            }
+                if (!name.equals(name.toLowerCase(Locale.ROOT))) {
+                    // one file per language: only lower-case names such as zh_tw.yml are read
+                    plugin.getComponentLogger().warn("ignoring lang/{}: language files must be named in lower case, e.g. zh_tw.yml", name);
+                    continue;
+                }
 
-            filesByLanguage.forEach((language, languageFiles) -> {
+                final var language = name.substring(0, name.length() - 4);
                 final var messages = loaded.computeIfAbsent(language, _ -> new HashMap<>());
                 try {
-                    if (languageFiles.size() > 1) {
-                        throw new InvalidConfigurationException("more than one file for the same language");
-                    }
-                    final var file = languageFiles.getFirst();
-                    validate(file, knownTexts);
-                    final var yaml = new YamlConfiguration();
-                    yaml.load(file);
-                    readInto(yaml, messages);
+                    messages.putAll(readEdited(file, knownTexts));
                 } catch (IOException | InvalidConfigurationException exception) {
-                    final var names = languageFiles.stream().map(File::getName).sorted().toList();
-                    plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}",
-                        String.join(", lang/", names), exception.getMessage());
-                    failed.addAll(names);
+                    plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}", name, exception.getMessage());
+                    failed.add(name);
                     final var old = previous.get(language);
                     if (old != null) messages.putAll(old);
                 }
-            });
+            }
         }
 
         languages = Map.copyOf(loaded);
@@ -114,28 +105,35 @@ public final class Messages {
     }
 
     /**
-     * Checks the raw file, before Bukkit drops empty values: every value must be text, or a group of texts.
-     * Leaving a line out is fine (the bundled text is used), but an empty value is most likely an editing mistake.
+     * Reads an edited language file as raw YAML, so that nothing is silently dropped or reinterpreted.
+     * Every value must be non-blank text or a group of texts; leaving a line out is fine (the bundled text is used).
      */
-    private static void validate(File file, Set<String> knownTexts) throws IOException, InvalidConfigurationException {
+    private static Map<String, String> readEdited(File file, Set<String> knownTexts) throws IOException, InvalidConfigurationException {
         final Object root;
         try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
             root = new Yaml(new SafeConstructor(new LoaderOptions())).load(reader);
         } catch (YAMLException exception) {
             throw new InvalidConfigurationException(exception.getMessage(), exception);
         }
-        if (root == null) return;
+
+        final var texts = new HashMap<String, String>();
+        if (root == null) return texts;
         if (!(root instanceof Map<?, ?> map)) throw new InvalidConfigurationException("the file must contain keys and texts");
-        validateSection(map, "", knownTexts);
+        readSection(map, "", knownTexts, texts);
+        return texts;
     }
 
-    private static void validateSection(Map<?, ?> section, String prefix, Set<String> knownTexts) throws InvalidConfigurationException {
+    private static void readSection(Map<?, ?> section, String prefix, Set<String> knownTexts, Map<String, String> texts)
+        throws InvalidConfigurationException {
         for (final var entry : section.entrySet()) {
-            final var key = prefix + entry.getKey();
+            if (!(entry.getKey() instanceof String name) || name.isBlank() || name.contains(".")) {
+                throw new InvalidConfigurationException("'" + prefix + entry.getKey() + "' is not a valid key");
+            }
+            final var key = prefix + name;
             switch (entry.getValue()) {
-                case String _ -> {
-                }
-                case Map<?, ?> child when !knownTexts.contains(key) -> validateSection(child, key + ".", knownTexts);
+                case String text when !text.isBlank() -> texts.put(key, text);
+                case String _ -> throw new InvalidConfigurationException("'" + key + "' is blank (remove the line to use the default text)");
+                case Map<?, ?> child when !knownTexts.contains(key) -> readSection(child, key + ".", knownTexts, texts);
                 case null -> throw new InvalidConfigurationException("'" + key + "' is empty (remove the line to use the default text)");
                 default -> throw new InvalidConfigurationException("'" + key + "' is not text (put it in quotes)");
             }
