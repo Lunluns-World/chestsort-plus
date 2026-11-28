@@ -17,6 +17,7 @@ keybind:
 
 command:
   reloaded: "successfully reloaded config"
+  reload-lang-failed: "reloaded, but these language files have errors and keep their previous text: "
 
 update:
   checking: "Checking version, please wait..."

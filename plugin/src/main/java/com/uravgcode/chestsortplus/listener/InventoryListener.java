@@ -49,6 +49,9 @@ public final class InventoryListener implements Listener {
 
         switch (inventory.getType()) {
             case PLAYER -> {
+                // only the clicking player's own inventory, not menus that use a player-type inventory
+                if (!inventory.equals(player.getInventory())) return;
+
                 switch (event.getSlotType()) {
                     case CONTAINER -> {
                         inventorySorter.sortInventory(inventory, 9, 35);
@@ -61,7 +64,7 @@ public final class InventoryListener implements Listener {
                 }
             }
             default -> {
-                final var storage = SortableContainer.storageOf(inventory);
+                final var storage = SortableContainer.storageOf(inventory, player);
                 if (storage == null) return;
 
                 inventorySorter.sortInventory(storage);
@@ -81,7 +84,7 @@ public final class InventoryListener implements Listener {
         if (!dataContainer.getOrDefault(SettingsKeys.ENABLED, PersistentDataType.BOOLEAN, false)) return;
         if (!dataContainer.getOrDefault(SettingsKeys.AUTO_CHEST, PersistentDataType.BOOLEAN, false)) return;
 
-        final var storage = SortableContainer.storageOf(inventory);
+        final var storage = SortableContainer.storageOf(inventory, player);
         if (storage == null) return;
 
         inventorySorter.sortInventory(storage);

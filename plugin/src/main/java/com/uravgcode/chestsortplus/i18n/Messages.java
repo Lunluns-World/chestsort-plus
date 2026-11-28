@@ -1,14 +1,18 @@
 package com.uravgcode.chestsortplus.i18n;
 
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.NullMarked;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,8 +35,15 @@ public final class Messages {
     private Messages() {
     }
 
-    public static void load(JavaPlugin plugin) {
+    /**
+     * Loads the bundled and edited language files.
+     *
+     * @return the names of edited files that could not be read; for those the previously loaded text is kept
+     */
+    public static List<String> load(JavaPlugin plugin) {
+        final var previous = languages;
         final var loaded = new HashMap<String, Map<String, String>>();
+        final var failed = new ArrayList<String>();
         final var directory = new File(plugin.getDataFolder(), "lang");
 
         for (final var language : BUNDLED) {
@@ -41,11 +52,14 @@ public final class Messages {
             if (!file.exists()) plugin.saveResource(resource, false);
 
             final var bundled = new HashMap<String, String>();
-            try (InputStream stream = plugin.getResource(resource)) {
-                if (stream != null) {
-                    readInto(YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8)), bundled);
+            try (InputStream stream = plugin.getResource(resource);
+                 Reader reader = stream == null ? null : new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                if (reader != null) {
+                    final var yaml = new YamlConfiguration();
+                    yaml.load(reader);
+                    readInto(yaml, bundled);
                 }
-            } catch (Exception exception) {
+            } catch (IOException | InvalidConfigurationException exception) {
                 plugin.getComponentLogger().warn("could not read bundled {}: {}", resource, exception.getMessage());
             }
             loaded.put(language, bundled);
@@ -57,11 +71,21 @@ public final class Messages {
                 final var name = file.getName();
                 final var language = name.substring(0, name.length() - 4).toLowerCase(Locale.ROOT);
                 final var messages = loaded.computeIfAbsent(language, _ -> new HashMap<>());
-                readInto(YamlConfiguration.loadConfiguration(file), messages);
+                try {
+                    final var yaml = new YamlConfiguration();
+                    yaml.load(file);
+                    readInto(yaml, messages);
+                } catch (IOException | InvalidConfigurationException exception) {
+                    plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}", name, exception.getMessage());
+                    failed.add(name);
+                    final var old = previous.get(language);
+                    if (old != null) messages.putAll(old);
+                }
             }
         }
 
         languages = Map.copyOf(loaded);
+        return List.copyOf(failed);
     }
 
     private static void readInto(YamlConfiguration yaml, Map<String, String> target) {
@@ -71,11 +95,17 @@ public final class Messages {
     }
 
     /**
+     * The language used for the receiver: players get their client language, everyone else gets English.
+     */
+    public static Locale localeOf(Object receiver) {
+        return receiver instanceof Player player ? player.locale() : Locale.US;
+    }
+
+    /**
      * Text for the receiver's language: players get their client language, everyone else gets English.
      */
     public static String get(Object receiver, String key) {
-        final var locale = receiver instanceof Player player ? player.locale() : Locale.US;
-        return get(locale, key);
+        return get(localeOf(receiver), key);
     }
 
     public static String get(Locale locale, String key) {

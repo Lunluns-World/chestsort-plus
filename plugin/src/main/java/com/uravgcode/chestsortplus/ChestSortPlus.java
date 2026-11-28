@@ -14,6 +14,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 @NullMarked
@@ -57,16 +58,22 @@ public class ChestSortPlus extends JavaPlugin {
         reload();
     }
 
-    public void reload() {
+    /**
+     * Reloads the configuration, categories and translations.
+     *
+     * @return the names of language files that could not be read
+     */
+    public List<String> reload() {
         saveDefaultConfig();
         reloadConfig();
         configUpdater.updateConfig();
-        Messages.load(this);
+        final var failedLanguageFiles = Messages.load(this);
 
         final var categories = categoryManager.loadCategories();
         final var materialComparator = new MaterialComparator(categories);
         final var itemComparator = new ItemComparator(materialComparator);
         final var inventorySorter = new InventorySorter(itemComparator);
         inventoryListener.setInventorySorter(inventorySorter);
+        return failedLanguageFiles;
     }
 }

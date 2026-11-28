@@ -15,8 +15,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.entity.minecart.StorageMinecart;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.AbstractHorseInventory;
+import org.bukkit.inventory.DoubleChestInventory;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.LlamaInventory;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -25,18 +29,25 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 @NullMarked
 public final class SortableContainerTest {
+    private static Player viewer;
 
     @BeforeAll
     public static void setUp() {
         MockBukkit.mock();
+        viewer = player();
     }
 
     @AfterAll
@@ -52,10 +63,16 @@ public final class SortableContainerTest {
         }
     }
 
+    /**
+     * Interface stub: answers are constants, or a {@link Function} of the call arguments.
+     */
     @SuppressWarnings("unchecked")
     private static <T> T stub(Class<T> type, Map<String, Object> answers) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
-            if (answers.containsKey(method.getName())) return answers.get(method.getName());
+            if (answers.containsKey(method.getName())) {
+                final var answer = answers.get(method.getName());
+                return answer instanceof Function<?, ?> function ? ((Function<Object[], Object>) function).apply(args) : answer;
+            }
             return switch (method.getName()) {
                 case "hashCode" -> System.identityHashCode(proxy);
                 case "equals" -> proxy == args[0];
@@ -65,85 +82,165 @@ public final class SortableContainerTest {
         });
     }
 
-    private static <T> T stub(Class<T> type) {
-        return stub(type, Map.of());
+    /** An inventory whose holder is created from the inventory itself, so the holder can point back to it. */
+    private static Inventory inventory(InventoryType type, int size, Function<Inventory, @Nullable InventoryHolder> holderOf) {
+        return inventory(Inventory.class, type, size, holderOf, Map.of());
     }
 
-    private static Inventory inventory(InventoryType type, int size, @Nullable InventoryHolder holder) {
-        final var answers = new java.util.HashMap<String, Object>();
+    private static <T extends Inventory> T inventory(Class<T> inventoryType, InventoryType type, int size,
+                                                     Function<Inventory, @Nullable InventoryHolder> holderOf,
+                                                     Map<String, Object> extra) {
+        final var answers = new HashMap<String, Object>(extra);
+        final var self = new ArrayList<Inventory>(1);
         answers.put("getType", type);
         answers.put("getSize", size);
-        answers.put("getHolder", holder);
-        return stub(Inventory.class, answers);
+        answers.put("getHolder", (Function<Object[], Object>) _ -> holderOf.apply(self.getFirst()));
+        final var inventory = stub(inventoryType, answers);
+        self.add(inventory);
+        return inventory;
+    }
+
+    /** A holder that owns the given inventory as its live storage. */
+    private static <T> T owning(Class<T> type, Inventory inventory, Map<String, Object> extra) {
+        final var answers = new HashMap<String, Object>(extra);
+        answers.put("getInventory", inventory);
+        return stub(type, answers);
+    }
+
+    private static <T> T owning(Class<T> type, Inventory inventory) {
+        return owning(type, inventory, Map.of());
+    }
+
+    private static Player player() {
+        final var enderChest = new ArrayList<Inventory>(1);
+        final var player = stub(Player.class, Map.of("getEnderChest", (Function<Object[], Object>) _ -> enderChest.getFirst()));
+        enderChest.add(inventory(InventoryType.ENDER_CHEST, 27, _ -> player));
+        return player;
     }
 
     @Test
     public void pluginMenusAreSkipped() {
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 54, new MenuHolder())));
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.HOPPER, 5, new MenuHolder())));
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.DISPENSER, 9, new MenuHolder())));
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.ENDER_CHEST, 27, new MenuHolder())));
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.SHULKER_BOX, 27, new MenuHolder())));
+        for (final var type : List.of(InventoryType.CHEST, InventoryType.HOPPER, InventoryType.DISPENSER,
+            InventoryType.DROPPER, InventoryType.ENDER_CHEST, InventoryType.SHULKER_BOX, InventoryType.BARREL)) {
+            assertNull(SortableContainer.storageOf(inventory(type, 27, _ -> new MenuHolder()), viewer), type.name());
+        }
+    }
+
+    @Test
+    public void inventoriesWithoutHolderAreSkipped() {
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 27, _ -> null), viewer));
     }
 
     @Test
     public void menusOwnedByThePlayerAreSkipped() {
         // some plugins pass the viewing player as the holder of their menu
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 54, stub(Player.class))));
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 54, _ -> viewer), viewer));
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.ENDER_CHEST, 27, _ -> viewer), viewer));
     }
 
     @Test
-    public void inventoriesWithoutHolderAreSkipped() {
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 27, null)));
+    public void menusWithBorrowedContainerHoldersAreSkipped() {
+        // a virtual menu that names a real block or entity as holder, but is not that holder's storage
+        final var otherStorage = inventory(InventoryType.CHEST, 27, _ -> null);
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 27,
+            _ -> owning(Chest.class, otherStorage, Map.of("getBlockInventory", otherStorage))), viewer));
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.HOPPER, 5, _ -> owning(Hopper.class, otherStorage)), viewer));
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 27, _ -> owning(StorageMinecart.class, otherStorage)), viewer));
+        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 54, _ -> new DoubleChest(null)), viewer));
+    }
+
+    @Test
+    public void anotherPlayersEnderChestIsSkipped() {
+        assertNull(SortableContainer.storageOf(player().getEnderChest(), viewer));
     }
 
     @Test
     public void blockContainersAreSorted() {
-        final var chest = inventory(InventoryType.CHEST, 27, stub(Chest.class));
-        assertSame(chest, SortableContainer.storageOf(chest));
+        final var chest = inventory(InventoryType.CHEST, 27, self -> owning(Chest.class, self, Map.of("getBlockInventory", self)));
+        assertSame(chest, SortableContainer.storageOf(chest, viewer));
 
-        final var doubleChest = inventory(InventoryType.CHEST, 54, new DoubleChest(null));
-        assertSame(doubleChest, SortableContainer.storageOf(doubleChest));
+        final var barrel = inventory(InventoryType.BARREL, 27, self -> owning(Barrel.class, self));
+        assertSame(barrel, SortableContainer.storageOf(barrel, viewer));
 
-        final var barrel = inventory(InventoryType.BARREL, 27, stub(Barrel.class));
-        assertSame(barrel, SortableContainer.storageOf(barrel));
+        final var shulker = inventory(InventoryType.SHULKER_BOX, 27, self -> owning(ShulkerBox.class, self));
+        assertSame(shulker, SortableContainer.storageOf(shulker, viewer));
 
-        final var shulker = inventory(InventoryType.SHULKER_BOX, 27, stub(ShulkerBox.class));
-        assertSame(shulker, SortableContainer.storageOf(shulker));
-
-        final var hopper = inventory(InventoryType.HOPPER, 5, stub(Hopper.class));
-        assertSame(hopper, SortableContainer.storageOf(hopper));
+        final var hopper = inventory(InventoryType.HOPPER, 5, self -> owning(Hopper.class, self));
+        assertSame(hopper, SortableContainer.storageOf(hopper, viewer));
     }
 
     @Test
-    public void enderChestOfPlayerIsSorted() {
-        final var enderChest = inventory(InventoryType.ENDER_CHEST, 27, stub(Player.class));
-        assertSame(enderChest, SortableContainer.storageOf(enderChest));
+    public void halfOfDoubleChestOpenedAloneIsSorted() {
+        final var doubleInventory = inventory(InventoryType.CHEST, 54, _ -> null);
+        final var half = inventory(InventoryType.CHEST, 27,
+            self -> owning(Chest.class, doubleInventory, Map.of("getBlockInventory", self)));
+        assertSame(half, SortableContainer.storageOf(half, viewer));
+    }
+
+    @Test
+    public void doubleChestIsSorted() {
+        final var doubleChest = inventory(DoubleChestInventory.class, InventoryType.CHEST, 54,
+            self -> new DoubleChest((DoubleChestInventory) self), Map.of());
+        assertSame(doubleChest, SortableContainer.storageOf(doubleChest, viewer));
+    }
+
+    @Test
+    public void ownEnderChestIsSorted() {
+        assertSame(viewer.getEnderChest(), SortableContainer.storageOf(viewer.getEnderChest(), viewer));
     }
 
     @Test
     public void storageEntitiesAreSorted() {
-        final var minecart = inventory(InventoryType.CHEST, 27, stub(StorageMinecart.class));
-        assertSame(minecart, SortableContainer.storageOf(minecart));
+        final var minecart = inventory(InventoryType.CHEST, 27, self -> owning(StorageMinecart.class, self));
+        assertSame(minecart, SortableContainer.storageOf(minecart, viewer));
 
-        final var boat = inventory(InventoryType.CHEST, 27, stub(ChestBoat.class));
-        assertSame(boat, SortableContainer.storageOf(boat));
+        final var boat = inventory(InventoryType.CHEST, 27, self -> owning(ChestBoat.class, self));
+        assertSame(boat, SortableContainer.storageOf(boat, viewer));
 
-        final var hopperMinecart = inventory(InventoryType.HOPPER, 5, stub(HopperMinecart.class));
-        assertSame(hopperMinecart, SortableContainer.storageOf(hopperMinecart));
+        final var hopperMinecart = inventory(InventoryType.HOPPER, 5, self -> owning(HopperMinecart.class, self));
+        assertSame(hopperMinecart, SortableContainer.storageOf(hopperMinecart, viewer));
+    }
+
+    /** A chest-type inventory that records which of its slots are read. */
+    private static Inventory slotRecordingInventory(Class<? extends Inventory> inventoryType, int size, List<Integer> readSlots,
+                                                    Function<Inventory, InventoryHolder> holderOf) {
+        return inventory(inventoryType, InventoryType.CHEST, size, holderOf::apply, Map.of(
+            "getItem", (Function<Object[], Object>) args -> {
+                readSlots.add((Integer) args[0]);
+                return ItemStack.empty();
+            }));
     }
 
     @Test
-    public void chestedAnimalsOnlySortTheirChestSlots() {
-        final var llama = stub(Llama.class, Map.of("isCarryingChest", true, "getStrength", 3));
-        assertInstanceOf(InventorySection.class, SortableContainer.storageOf(inventory(InventoryType.CHEST, 17, llama)));
+    public void llamaOnlySortsItsChestSlots() {
+        // strength 3 llama: 2 equipment slots + 9 chest slots
+        final var read = new ArrayList<Integer>();
+        final var inventory = slotRecordingInventory(LlamaInventory.class, 11, read, self -> owning(Llama.class, self,
+            Map.of("isCarryingChest", true, "getStrength", 3)));
+        final var storage = assertInstanceOf(InventorySection.class, SortableContainer.storageOf(inventory, viewer));
 
-        final var donkey = stub(Donkey.class, Map.of("isCarryingChest", true));
-        assertInstanceOf(InventorySection.class, SortableContainer.storageOf(inventory(InventoryType.CHEST, 17, donkey)));
+        assertEquals(9, storage.getSize());
+        for (int index = 0; index < storage.getSize(); index++) storage.getItem(index);
+        assertEquals(List.of(2, 3, 4, 5, 6, 7, 8, 9, 10), read);
+    }
 
-        final var noChest = stub(Donkey.class, Map.of("isCarryingChest", false));
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 2, noChest)));
+    @Test
+    public void donkeyOnlySortsItsChestSlots() {
+        final var read = new ArrayList<Integer>();
+        final var inventory = slotRecordingInventory(AbstractHorseInventory.class, 17, read, self -> owning(Donkey.class, self, Map.of("isCarryingChest", true)));
+        final var storage = assertInstanceOf(InventorySection.class, SortableContainer.storageOf(inventory, viewer));
 
-        assertNull(SortableContainer.storageOf(inventory(InventoryType.CHEST, 2, stub(Horse.class))));
+        assertEquals(15, storage.getSize());
+        for (int index = 0; index < storage.getSize(); index++) storage.getItem(index);
+        assertEquals(List.of(2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16), read);
+    }
+
+    @Test
+    public void animalsWithoutChestAreSkipped() {
+        final var donkey = inventory(AbstractHorseInventory.class, InventoryType.CHEST, 2, self -> owning(Donkey.class, self, Map.of("isCarryingChest", false)), Map.of());
+        assertNull(SortableContainer.storageOf(donkey, viewer));
+
+        final var horse = inventory(InventoryType.CHEST, 2, self -> owning(Horse.class, self));
+        assertNull(SortableContainer.storageOf(horse, viewer));
     }
 }

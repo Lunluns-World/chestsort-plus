@@ -6,9 +6,12 @@
 >   shulker boxes, hoppers, dispensers, droppers, the player's own ender chest, storage/hopper minecarts, chest boats
 >   and chested donkeys/mules/llamas. Plugin menus (GUIs) that use chest inventories with a custom holder are no longer
 >   sorted, so their buttons stay where the menu put them, and quick transfer cannot move items into or out of them.
+>   An inventory only counts as a container when it is the live storage of its holder, so menus that borrow a block,
+>   an entity or the player as their holder are skipped too.
 > - Player-facing text is translated per client language. English, Traditional Chinese (`zh_tw`) and Simplified
 >   Chinese (`zh_cn`) are bundled; the files are copied to `plugins/chestsort-plus/lang/` and can be edited, then
 >   applied with `/chestsort reload`. Languages without a file fall back to English.
+> - `/chestsort version` and the startup update check look at this fork's releases, not upstream's.
 
 Chestsort+ is a modern, lightweight PaperMC plugin that lets players sort their inventory, chests and other containers.
 Players can sort manually with a configurable keybind and enable automatic sorting on a per-player basis.

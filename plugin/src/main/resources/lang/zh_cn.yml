@@ -16,6 +16,7 @@ keybind:
 
 command:
   reloaded: "已重新加载配置"
+  reload-lang-failed: "已重新加载，但这些语言文件有格式错误，沿用原来的文字："
 
 update:
   checking: "正在检查版本，请稍候……"

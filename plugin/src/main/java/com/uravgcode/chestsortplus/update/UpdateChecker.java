@@ -27,7 +27,7 @@ public final class UpdateChecker {
         .build();
 
     private static final HttpRequest httpRequest = HttpRequest.newBuilder()
-        .uri(URI.create("https://api.github.com/repos/UrAvgCode/chestsort-plus/releases/latest"))
+        .uri(URI.create("https://api.github.com/repos/Lunluns-World/chestsort-plus/releases/latest"))
         .timeout(Duration.ofSeconds(5))
         .header("Accept", "application/vnd.github+json")
         .GET()
@@ -57,36 +57,34 @@ public final class UpdateChecker {
     }
 
     public static void sendVersionInfo(Audience audience) {
-        audience.sendMessage(Component.text(Messages.get(audience, "update.checking")).decorate(TextDecoration.ITALIC));
+        // read the language once here; the reply is sent from the HTTP thread
+        final var locale = Messages.localeOf(audience);
+        audience.sendMessage(Component.text(Messages.get(locale, "update.checking")).decorate(TextDecoration.ITALIC));
 
         fetchLatestVersion().thenAccept(latestVersion -> {
-                audience.sendMessage(Component.text(Messages.get(audience, "update.version"))
+                audience.sendMessage(Component.text(Messages.get(locale, "update.version"))
                     .append(Component.text(PluginInfo.VERSION, NamedTextColor.GREEN)));
 
                 final var version = new ComparableVersion(PluginInfo.VERSION);
                 final var comparison = latestVersion.compareTo(version);
                 if (comparison == 0) {
-                    audience.sendMessage(Component.text(Messages.get(audience, "update.up-to-date"), NamedTextColor.GREEN));
+                    audience.sendMessage(Component.text(Messages.get(locale, "update.up-to-date"), NamedTextColor.GREEN));
                 } else if (comparison > 0) {
-                    audience.sendMessage(Component.text(Messages.get(audience, "update.latest-version"))
+                    audience.sendMessage(Component.text(Messages.get(locale, "update.latest-version"))
                         .append(Component.text(latestVersion.toString(), NamedTextColor.GREEN)));
-                    audience.sendMessage(Component.text(Messages.get(audience, "update.download"))
+                    audience.sendMessage(Component.text(Messages.get(locale, "update.download"))
                         .append(Component.text("Github", TextColor.color(0x59636e))
-                            .clickEvent(ClickEvent.openUrl("https://github.com/UrAvgCode/chestsort-plus/releases")))
-                        .append(Component.text(" Modrinth", TextColor.color(0x1bd96a))
-                            .clickEvent(ClickEvent.openUrl("https://modrinth.com/plugin/chestsort-plus")))
-                        .append(Component.text(" Hangar", TextColor.color(0x2f4476))
-                            .clickEvent(ClickEvent.openUrl("https://hangar.papermc.io/UrAvgCode/chestsort"))));
+                            .clickEvent(ClickEvent.openUrl("https://github.com/Lunluns-World/chestsort-plus/releases"))));
                 } else {
-                    audience.sendMessage(Component.text(Messages.get(audience, "update.latest-version"))
+                    audience.sendMessage(Component.text(Messages.get(locale, "update.latest-version"))
                         .append(Component.text(latestVersion.toString(), NamedTextColor.GREEN)));
-                    audience.sendMessage(Component.text(Messages.get(audience, "update.newer"), NamedTextColor.RED));
+                    audience.sendMessage(Component.text(Messages.get(locale, "update.newer"), NamedTextColor.RED));
                 }
             })
             .exceptionally(_ -> {
-                audience.sendMessage(Component.text(Messages.get(audience, "update.version"))
+                audience.sendMessage(Component.text(Messages.get(locale, "update.version"))
                     .append(Component.text(PluginInfo.VERSION, NamedTextColor.GREEN)));
-                audience.sendMessage(Component.text(Messages.get(audience, "update.failed"), NamedTextColor.RED));
+                audience.sendMessage(Component.text(Messages.get(locale, "update.failed"), NamedTextColor.RED));
                 return null;
             });
     }

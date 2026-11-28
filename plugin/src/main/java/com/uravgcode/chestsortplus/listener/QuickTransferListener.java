@@ -32,7 +32,7 @@ public final class QuickTransferListener implements Listener {
         if (event.getClickedInventory() != null) return;
         if (!event.getCursor().isEmpty()) return;
 
-        final var containerStorage = SortableContainer.storageOf(event.getInventory());
+        final var containerStorage = SortableContainer.storageOf(event.getInventory(), player);
         if (containerStorage == null) return;
 
         final var clickType = event.getClick();

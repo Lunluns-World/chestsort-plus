@@ -44,9 +44,13 @@ public final class ChestSortCommand {
     }
 
     private int reload(CommandContext<CommandSourceStack> context) {
-        ChestSortPlus.instance().reload();
+        final var failed = ChestSortPlus.instance().reload();
         final var sender = context.getSource().getSender();
-        sender.sendMessage(Component.text(Messages.get(sender, "command.reloaded"), NamedTextColor.GREEN));
+        if (failed.isEmpty()) {
+            sender.sendMessage(Component.text(Messages.get(sender, "command.reloaded"), NamedTextColor.GREEN));
+        } else {
+            sender.sendMessage(Component.text(Messages.get(sender, "command.reload-lang-failed") + String.join(", ", failed), NamedTextColor.RED));
+        }
         return Command.SINGLE_SUCCESS;
     }
 }
