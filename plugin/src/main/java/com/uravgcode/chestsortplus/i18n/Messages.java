@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Translations for player-facing text, picked per player from the client language.
@@ -35,6 +36,8 @@ import java.util.Set;
 public final class Messages {
     public static final String FALLBACK = "en_us";
     private static final List<String> BUNDLED = List.of("en_us", "zh_tw", "zh_cn");
+
+    private static final Pattern DOCUMENT_MARKER = Pattern.compile("(---|\\.\\.\\.)\\s*(#.*)?");
 
     private static volatile Map<String, Map<String, String>> languages = Map.of();
 
@@ -65,7 +68,7 @@ public final class Messages {
                     yaml.load(reader);
                     readInto(yaml, bundled);
                 }
-            } catch (IOException | InvalidConfigurationException exception) {
+            } catch (IOException | InvalidConfigurationException | RuntimeException exception) {
                 plugin.getComponentLogger().warn("could not read bundled {}: {}", resource, exception.getMessage());
             }
             loaded.put(language, bundled);
@@ -91,7 +94,8 @@ public final class Messages {
                 final var messages = loaded.computeIfAbsent(language, _ -> new HashMap<>());
                 try {
                     messages.putAll(readEdited(file, knownTexts));
-                } catch (IOException | InvalidConfigurationException exception) {
+                } catch (IOException | InvalidConfigurationException | RuntimeException | StackOverflowError exception) {
+                    // a broken edited file must never stop the plugin from loading
                     plugin.getComponentLogger().warn("could not read lang/{}, keeping the previous text: {}", name, exception.getMessage());
                     failed.add(name);
                     final var old = previous.get(language);
@@ -115,6 +119,8 @@ public final class Messages {
         final var options = new LoaderOptions();
         // a second block with the same name would otherwise silently replace the first one
         options.setAllowDuplicateKeys(false);
+        // translation files have no use for anchors, aliases or merge keys; refusing them also rules out cycles
+        options.setMaxAliasesForCollections(0);
 
         final Object root;
         try {
@@ -127,7 +133,7 @@ public final class Messages {
         if (root == null) {
             // an empty or comment-only file is fine; anything else that reads as nothing (e.g. "null") is a mistake
             final var empty = content.lines().map(String::strip)
-                .allMatch(line -> line.isEmpty() || line.startsWith("#") || line.equals("---") || line.equals("..."));
+                .allMatch(line -> line.isEmpty() || line.startsWith("#") || DOCUMENT_MARKER.matcher(line).matches());
             if (!empty) throw new InvalidConfigurationException("the file must contain keys and texts");
             return texts;
         }

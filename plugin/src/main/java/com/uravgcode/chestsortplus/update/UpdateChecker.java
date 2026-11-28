@@ -36,9 +36,17 @@ public final class UpdateChecker {
     private UpdateChecker() {
     }
 
+    /** The repository has not published any release yet. */
+    private static final class NoReleaseException extends RuntimeException {
+        private NoReleaseException() {
+            super(null, null, false, false);
+        }
+    }
+
     private static CompletableFuture<ComparableVersion> fetchLatestVersion() {
         return httpClient.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString())
             .thenApply(response -> {
+                if (response.statusCode() == 404) throw new NoReleaseException();
                 final var json = JsonParser.parseString(response.body()).getAsJsonObject();
                 final var tagName = json.get("tag_name").getAsString();
                 return new ComparableVersion(tagName);
@@ -81,10 +89,13 @@ public final class UpdateChecker {
                     audience.sendMessage(Component.text(Messages.get(locale, "update.newer"), NamedTextColor.RED));
                 }
             })
-            .exceptionally(_ -> {
+            .exceptionally(exception -> {
                 audience.sendMessage(Component.text(Messages.get(locale, "update.version"))
                     .append(Component.text(PluginInfo.VERSION, NamedTextColor.GREEN)));
-                audience.sendMessage(Component.text(Messages.get(locale, "update.failed"), NamedTextColor.RED));
+                final var noRelease = exception instanceof NoReleaseException || exception.getCause() instanceof NoReleaseException;
+                audience.sendMessage(noRelease
+                    ? Component.text(Messages.get(locale, "update.no-release"), NamedTextColor.YELLOW)
+                    : Component.text(Messages.get(locale, "update.failed"), NamedTextColor.RED));
                 return null;
             });
     }
